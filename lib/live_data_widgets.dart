@@ -316,8 +316,8 @@ class _LiveEconomyPanelState extends State<LiveEconomyPanel> {
   String _money(String raw) {
     final number = double.tryParse(raw);
     if (number == null) return raw;
-    if (number >= 1e12) return '\$ ${(number / 1e12).toStringAsFixed(2)}T'.replaceFirst('\$ ', '\$');
-    if (number >= 1e9) return '\$ ${(number / 1e9).toStringAsFixed(1)}B'.replaceFirst('\$ ', '\$');
-    return '\$ ${number.toStringAsFixed(0)}'.replaceFirst('\$ ', '\$');
+    if (number >= 1e12) return '\${(number / 1e12).toStringAsFixed(2)}T';
+    if (number >= 1e9) return '\${(number / 1e9).toStringAsFixed(1)}B';
+    return '\${number.toStringAsFixed(0)}';
   }
 }
