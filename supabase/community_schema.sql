@@ -135,12 +135,12 @@ for each row execute function public.zerfic_guard_friend_request();
 
 create or replace function public.zerfic_pair_blocked(a uuid,b uuid)
 returns boolean language sql stable security definer set search_path=public
-as $
+as $$
  select (auth.uid()=a or auth.uid()=b) and exists(
   select 1 from public.community_blocks
   where (blocker_id=a and blocked_id=b) or (blocker_id=b and blocked_id=a)
  );
-$;
+$$;
 revoke all on function public.zerfic_pair_blocked(uuid,uuid) from public;
 grant execute on function public.zerfic_pair_blocked(uuid,uuid) to authenticated;
 
