@@ -133,6 +133,17 @@ drop trigger if exists zerfic_friend_request_guard on public.community_friend_re
 create trigger zerfic_friend_request_guard before update on public.community_friend_requests
 for each row execute function public.zerfic_guard_friend_request();
 
+create or replace function public.zerfic_pair_blocked(a uuid,b uuid)
+returns boolean language sql stable security definer set search_path=public
+as $
+ select exists(
+  select 1 from public.community_blocks
+  where (blocker_id=a and blocked_id=b) or (blocker_id=b and blocked_id=a)
+ );
+$;
+revoke all on function public.zerfic_pair_blocked(uuid,uuid) from public;
+grant execute on function public.zerfic_pair_blocked(uuid,uuid) to authenticated;
+
 alter table public.community_profiles enable row level security;
 alter table public.community_posts enable row level security;
 alter table public.community_comments enable row level security;
@@ -176,7 +187,7 @@ drop policy if exists "zerfic_requests_read" on public.community_friend_requests
 create policy "zerfic_requests_read" on public.community_friend_requests for select to authenticated using(auth.uid()=sender_id or auth.uid()=receiver_id);
 drop policy if exists "zerfic_requests_insert" on public.community_friend_requests;
 create policy "zerfic_requests_insert" on public.community_friend_requests for insert to authenticated
-with check(auth.uid()=sender_id and not exists(select 1 from public.community_blocks b where (b.blocker_id=receiver_id and b.blocked_id=auth.uid()) or (b.blocker_id=auth.uid() and b.blocked_id=receiver_id)));
+with check(auth.uid()=sender_id and not public.zerfic_pair_blocked(auth.uid(),receiver_id));
 drop policy if exists "zerfic_requests_update" on public.community_friend_requests;
 create policy "zerfic_requests_update" on public.community_friend_requests for update to authenticated
 using(auth.uid()=receiver_id and status='pending') with check(auth.uid()=receiver_id and status in ('accepted','declined'));
@@ -189,8 +200,7 @@ create policy "zerfic_messages_read" on public.community_messages for select to 
 using((auth.uid()=sender_id or auth.uid()=receiver_id) and exists(
  select 1 from public.community_friendships f
  where (f.user_a=least(sender_id,receiver_id) and f.user_b=greatest(sender_id,receiver_id))
-) and not exists(select 1 from public.community_blocks b where
- (b.blocker_id=sender_id and b.blocked_id=receiver_id) or (b.blocker_id=receiver_id and b.blocked_id=sender_id)));
+) and not public.zerfic_pair_blocked(sender_id,receiver_id));
 drop policy if exists "zerfic_messages_insert" on public.community_messages;
 create policy "zerfic_messages_insert" on public.community_messages for insert to authenticated
 with check(auth.uid()=sender_id and exists(
