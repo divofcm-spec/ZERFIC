@@ -26,6 +26,8 @@ jobs:
         run: |
           cp lib/main.dart zerfic_build/lib/main.dart
           cp lib/community_hub.dart zerfic_build/lib/community_hub.dart
+          cp lib/live_data_service.dart zerfic_build/lib/live_data_service.dart
+          cp lib/live_data_widgets.dart zerfic_build/lib/live_data_widgets.dart
           mkdir -p zerfic_build/assets
 
       - name: Create clean ZERFIC globe app icon
