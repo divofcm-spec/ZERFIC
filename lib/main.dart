@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'community_hub.dart';
+import 'live_data_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -166,13 +167,13 @@ class _AppShellState extends State<AppShell> {
     const SizedBox(height: 3),
     _heroCard(),
     _section('Top Stories', action: 'See All', onTap: () => go(2)),
-    _storyTile('UNITED STATES', 'U.S. Economy Shows Resilience Amid Global Uncertainty', Icons.account_balance, '3 hours ago  •  Global Desk'),
-    _storyTile('EUROPEAN UNION', 'EU Advances New Industrial Policy Agenda', Icons.apartment, '4 hours ago  •  Global Desk'),
+    const LiveNewsFeed(topic:'economy',limit:8),
     _section('Market Pulse', action: 'Explore', onTap: () => go(1)),
     _marketCard('S&P 500', '6,074.08', '+0.67%'),
     _marketCard('NASDAQ', '19,735.12', '+0.82%'),
     _marketCard('DOW JONES', '44,765.71', '+0.65%'),
     const SizedBox(height: 12),
+    const LiveEconomyPanel(),
     _demoLabel(),
   ]);
 
@@ -337,10 +338,9 @@ class _AppShellState extends State<AppShell> {
     const SizedBox(height: 14),
     _chips(['All', 'News', 'Analysis', 'Data', 'Trade'], filter, (v) => setState(() => filter = v)),
     const SizedBox(height: 10),
-    _featureArticle('THE FUTURE OF GLOBAL TRADE', 'The Future of Global Trade in a Multipolar World', Icons.public, 'How shifting alliances, supply chains and industrial strategies are reshaping global trade.'),
-    _storyTile('MARKET INSIGHT', 'Markets Brace for Federal Reserve Decision', Icons.show_chart, '5 min read  •  Macro'),
-    _storyTile("ASIA'S TRADE", "Asia's Trade Growth Outlook for 2026", Icons.factory, '4 min read  •  Trade'),
-    _storyTile('POLICY', 'Industrial Strategy and the New Global Economy', Icons.account_balance, '6 min read  •  Policy'),
+    const LiveNewsFeed(topic:'global business OR international trade',limit:20),
+    const SizedBox(height:12),
+    const LiveEconomyPanel(),
     _demoLabel(),
   ]);
 
