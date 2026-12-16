@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'community_hub.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,10 +44,11 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int tab = 0;
   bool splash = true;
+  bool indonesian = false;
   String marketType = 'Stocks';
   String filter = 'For You';
   final search = TextEditingController();
-  final List<String> tabs = ['Home', 'Markets', 'Discover', 'Community', 'Profile'];
+
 
   @override
   void initState() {
@@ -113,14 +115,15 @@ class _AppShellState extends State<AppShell> {
             minHeight: 2, backgroundColor: const Color(0xFF263B6C),
             valueColor: const AlwaysStoppedAnimation(cyan))),
           const SizedBox(height: 34),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            const ZerficMark(size: 23),
-            const SizedBox(width: 7),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-              Text('DIVOZA GROUP', style: TextStyle(color: Color(0xFFDCE6F6), fontSize: 10, letterSpacing: 1.15, fontWeight: FontWeight.w700)),
-              SizedBox(height: 2),
-              Text('A DIVOZA GROUP COMPANY', style: TextStyle(color: muted, fontSize: 6.5, letterSpacing: .65)),
-            ]),
+
+        ])),
+        Positioned(bottom: 125, left: 0, right: 0, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const ZerficMark(size: 23),
+          const SizedBox(width: 7),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+            Text('DIVOZA GROUP', style: TextStyle(color: Color(0xFFDCE6F6), fontSize: 10, letterSpacing: 1.15, fontWeight: FontWeight.w700)),
+            SizedBox(height: 2),
+            Text('A DIVOZA GROUP COMPANY', style: TextStyle(color: muted, fontSize: 6.5, letterSpacing: .65)),
           ]),
         ])),
       ]),
@@ -135,7 +138,8 @@ class _AppShellState extends State<AppShell> {
       const SizedBox(width: 9),
       const Text('ZERFIC MEDIA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2, fontSize: 14)),
       const Spacer(),
-      IconButton(onPressed: () => _notice('You are all caught up.'), icon: const Icon(Icons.notifications_none, size: 21)),
+      TextButton(onPressed: () => setState(() => indonesian = !indonesian), child: Text(indonesian ? 'ID' : 'EN', style: const TextStyle(color: cyan, fontWeight: FontWeight.bold))),
+      IconButton(onPressed: () => _notice(indonesian ? 'Tidak ada notifikasi baru.' : 'You are all caught up.'), icon: const Icon(Icons.notifications_none, size: 21)),
       InkWell(onTap: () => go(4), child: const CircleAvatar(radius: 15, backgroundColor: Color(0xFF9DBCEB), child: Text('D', style: TextStyle(color: navy, fontWeight: FontWeight.bold)))),
       const SizedBox(width: 3),
     ]),
@@ -147,11 +151,11 @@ class _AppShellState extends State<AppShell> {
     selectedIndex: tab, onDestinationSelected: go,
     labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     destinations: const [
-      NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-      NavigationDestination(icon: Icon(Icons.show_chart), selectedIcon: Icon(Icons.query_stats), label: 'Markets'),
-      NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-      NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Community'),
-      NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+      NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: indonesian ? 'Beranda' : 'Home'),
+      NavigationDestination(icon: Icon(Icons.show_chart), selectedIcon: Icon(Icons.query_stats), label: indonesian ? 'Pasar' : 'Markets'),
+      NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: indonesian ? 'Jelajahi' : 'Discover'),
+      NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: indonesian ? 'Komunitas' : 'Community'),
+      NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: indonesian ? 'Profil' : 'Profile'),
     ],
   );
 
@@ -360,21 +364,7 @@ class _AppShellState extends State<AppShell> {
     ),
   );
 
-  Widget _community() => ListView(padding: const EdgeInsets.all(15), children: [
-    Row(children: [
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('CONNECT PERSPECTIVES', style: TextStyle(color: cyan, fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.bold)),
-        Text('Community', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-      ])),
-      FilledButton.icon(onPressed: () => _notice('Posting will be enabled after account and server integration.'), icon: const Icon(Icons.add, size: 16), label: const Text('Post', style: TextStyle(fontSize: 10))),
-    ]),
-    const SizedBox(height: 14),
-    _chips(['All', 'Discussion', 'Markets', 'Finance'], filter, (v) => setState(() => filter = v)),
-    _post('N', 'NeoEconomist ✓', '2 hours ago  •  Economics', "What do you think about the Fed's next move? Will it cut rates in 2027?", '1.2K', '348'),
-    _post('G', 'GlobalTrader ✓', '4 hours ago  •  Markets', 'Asia markets show strong momentum today. Which economies will lead regional growth?', '802', '129'),
-    _post('M', 'MacroLens', 'Yesterday  •  Global Economy', 'Productivity, investment and education are foundations of sustainable long-term growth.', '546', '76'),
-    _demoLabel(),
-  ]);
+  Widget _community() => CommunityHub(indonesian: indonesian);
 
   Widget _post(String letter, String name, String time, String body, String likes, String comments) => Container(
     margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(13),
@@ -419,7 +409,7 @@ class _AppShellState extends State<AppShell> {
     _section('Settings'),
     _setting(Icons.bookmark_border, 'Saved Articles', '›', () => _notice('No saved articles yet.')),
     _setting(Icons.notifications_none, 'Notifications', '›', () => _notice('Notification settings preview.')),
-    _setting(Icons.language, 'Language', 'English  ⌄', () => _notice('Additional languages will be added in a future update.')),
+    _setting(Icons.language, indonesian ? 'Bahasa' : 'Language', indonesian ? 'Indonesia  ⌄' : 'English  ⌄', () => setState(() => indonesian = !indonesian)),
     _setting(Icons.dark_mode_outlined, 'Appearance', 'Dark Mode  ⌄', () => _notice('Dark appearance is active.')),
     _setting(Icons.info_outline, 'About ZERFIC MEDIA', '›', () => showAboutDialog(context: context, applicationName: 'ZERFIC MEDIA', applicationVersion: '1.0.0', applicationLegalese: 'Global Economic Intelligence')),
     _demoLabel(),
