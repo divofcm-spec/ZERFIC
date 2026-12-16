@@ -1,0 +1,42 @@
+name: Build ZERFIC MEDIA APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lib/**'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Android Flutter project
+        run: flutter create --platforms=android --org com.divofcm --project-name zerfic_media zerfic_build
+
+      - name: Add ZERFIC MEDIA application code
+        run: cp lib/main.dart zerfic_build/lib/main.dart
+
+      - name: Set Android application name
+        run: sed -i 's/android:label="zerfic_media"/android:label="ZERFIC MEDIA"/' zerfic_build/android/app/src/main/AndroidManifest.xml
+
+      - name: Build release APK
+        working-directory: zerfic_build
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZERFIC-MEDIA-APK
+          path: zerfic_build/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
