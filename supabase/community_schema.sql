@@ -40,6 +40,9 @@ create table if not exists public.community_friend_requests(
  check(sender_id<>receiver_id),
  unique(sender_id,receiver_id)
 );
+alter table public.community_friend_requests drop constraint if exists community_friend_requests_sender_id_receiver_id_key;
+create unique index if not exists community_friend_requests_one_pending on public.community_friend_requests(sender_id,receiver_id) where status='pending';
+
 create table if not exists public.community_friendships(
  id uuid primary key default gen_random_uuid(),
  user_a uuid not null references auth.users(id) on delete cascade,
