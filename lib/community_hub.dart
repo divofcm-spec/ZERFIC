@@ -1,212 +1,69 @@
-import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-
-const _bg = Color(0xFF050B1D);
-const _panel = Color(0xFF0C1731);
-const _line = Color(0xFF20345F);
-const _blue = Color(0xFF2878FF);
-const _cyan = Color(0xFF56C8FF);
-const _muted = Color(0xFF91A6CC);
+import 'community_backend.dart';
+const _bg=Color(0xFF050B1D),_panel=Color(0xFF0C1731),_line=Color(0xFF20345F),_blue=Color(0xFF2878FF),_cyan=Color(0xFF56C8FF),_muted=Color(0xFF91A6CC);
+String _s(dynamic v)=>v==null?'':v.toString();
 
 class CommunityHub extends StatefulWidget {
-  final bool indonesian;
-  const CommunityHub({super.key, this.indonesian = false});
-  @override
-  State<CommunityHub> createState() => _CommunityHubState();
+ final bool indonesian; const CommunityHub({super.key,this.indonesian=false});
+ @override State<CommunityHub> createState()=>_CommunityHubState();
+}
+class _CommunityHubState extends State<CommunityHub>{
+ final api=CommunityBackend.instance; int tab=0; bool boot=true,busy=false,register=false;
+ final email=TextEditingController(),password=TextEditingController(),display=TextEditingController(),country=TextEditingController(),search=TextEditingController();
+ Timer? debounce;
+ List<Map<String,dynamic>> posts=[],likes=[],incoming=[],outgoing=[],friendRows=[],people=[];
+ Map<String,Map<String,dynamic>> profiles={}; Map<String,dynamic>? me; Set<String> saved={},blocked={};
+ String tr(String a,String b)=>widget.indonesian?b:a;
+ @override void initState(){super.initState();start();}
+ @override void dispose(){for(final c in [email,password,display,country,search]){c.dispose();}debounce?.cancel();super.dispose();}
+ void toast(String m){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(m),behavior:SnackBarBehavior.floating));}
+ String name(String id)=>_s(profiles[id]?['display_name']).isEmpty?'ZERFIC Member':_s(profiles[id]?['display_name']);
+ List<String> get friends=>friendRows.map((f)=>_s(f['user_a'])==api.userId?_s(f['user_b']):_s(f['user_a'])).toList();
+ Future<void> start()async{try{await api.restore();if(api.signedIn)await reload();}catch(e){toast('$e');}if(mounted)setState(()=>boot=false);}
+ Future<void> reload()async{
+  if(!api.signedIn)return;
+  final r=await Future.wait([api.posts(),api.incomingRequests(),api.outgoingRequests(),api.friendships(),api.savedPosts(),api.blockedUsers(),api.myProfile()]);
+  final p=r[0] as List<Map<String,dynamic>>,inc=r[1] as List<Map<String,dynamic>>,out=r[2] as List<Map<String,dynamic>>,fr=r[3] as List<Map<String,dynamic>>;
+  final ids=<String>{...p.map((x)=>_s(x['user_id'])),...inc.map((x)=>_s(x['sender_id'])),...out.map((x)=>_s(x['receiver_id']))};
+  for(final f in fr){ids.add(_s(f['user_a'])==api.userId?_s(f['user_b']):_s(f['user_a']));}
+  final ps=await api.profilesByIds(ids.toList());final lk=await api.likesForPosts(p.map((x)=>_s(x['id'])).toList());
+  if(!mounted)return;
+  setState((){posts=p;incoming=inc;outgoing=out;friendRows=fr;likes=lk;profiles={for(final x in ps)_s(x['user_id']):x};saved=(r[4] as List<Map<String,dynamic>>).map((x)=>_s(x['post_id'])).toSet();blocked=(r[5] as List<Map<String,dynamic>>).map((x)=>_s(x['blocked_id'])).toSet();me=r[6] as Map<String,dynamic>?;});
+ }
+ Future<void> run(Future<void> Function() fn,{String? success})async{if(busy)return;setState(()=>busy=true);try{await fn();await reload();if(success!=null)toast(success);}catch(e){toast('$e');}if(mounted)setState(()=>busy=false);}
+ Future<void> auth()async{setState(()=>busy=true);try{if(register){toast(await api.signUp(email.text,password.text,display.text,country.text));}else{await api.signIn(email.text,password.text);await reload();toast(tr('Signed in.','Berhasil masuk.'));}}catch(e){toast('$e');}if(mounted)setState(()=>busy=false);}
+ Future<void> logout()async{await api.signOut();if(mounted)setState((){posts=[];friendRows=[];tab=0;});}
+ Future<void> searchPeople(String q)async{try{final r=await api.profiles(q);if(mounted)setState(()=>people=r.where((p)=>_s(p['user_id'])!=api.userId&&!blocked.contains(_s(p['user_id']))).toList());}catch(e){toast('$e');}}
+ Future<void> createPost()async{final c=TextEditingController();String cat='Discussion';final v=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,sd)=>AlertDialog(backgroundColor:_panel,title:Text(tr('Create post','Buat postingan')),content:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButtonFormField<String>(value:cat,dropdownColor:_panel,items:['Discussion','Markets','Trade','Business','Policy','Question'].map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(x)=>sd(()=>cat=x??'Discussion')),TextField(controller:c,maxLines:5,maxLength:5000,decoration:InputDecoration(hintText:tr('Share an idea…','Bagikan ide…')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel','Batal'))),FilledButton(onPressed:()=>Navigator.pop(ctx,{'body':c.text.trim(),'cat':cat}),child:Text(tr('Publish','Terbitkan')))])));if(v!=null&&_s(v['body']).isNotEmpty)await run(()=>api.createPost(v['body']!,v['cat']!),success:tr('Post published.','Postingan diterbitkan.'));c.dispose();}
+ Future<void> comments(Map<String,dynamic> p)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_Comments(api:api,post:p,indonesian:widget.indonesian)));
+ Future<void> chat(String id)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_Chat(api:api,id:id,title:name(id),indonesian:widget.indonesian)));
+ Future<void> report(String id,{String? postId})async{final c=TextEditingController();final v=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('Report content','Laporkan konten')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('Reason…','Alasan…'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel','Batal'))),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:Text(tr('Send','Kirim')))]));if(v!=null&&v.length>=3)await run(()=>api.reportUser(id,v,postId:postId),success:tr('Report sent.','Laporan dikirim.'));c.dispose();}
+ Future<void> block(String id)async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('Block member?','Blokir anggota?')),content:Text(tr('This member will be hidden and cannot message you.','Anggota ini disembunyikan dan tidak dapat mengirim pesan.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel','Batal'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Block','Blokir')))]));if(yes==true)await run(()=>api.blockUser(id),success:tr('Member blocked.','Anggota diblokir.'));}
+ @override Widget build(BuildContext context){
+  if(boot)return const Center(child:CircularProgressIndicator());if(!api.signedIn)return authView();
+  return Column(children:[
+   Padding(padding:const EdgeInsets.fromLTRB(15,14,15,8),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('CONNECT PERSPECTIVES','HUBUNGKAN PERSPEKTIF'),style:const TextStyle(color:_cyan,fontSize:9,letterSpacing:1)),Text(tr('Community','Komunitas'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),Text(_s(me?['display_name']),style:const TextStyle(color:_muted,fontSize:10))])),IconButton(onPressed:reload,icon:const Icon(Icons.refresh,color:_cyan)),IconButton(onPressed:createPost,icon:const Icon(Icons.add_circle_outline,color:_cyan))])),
+   SingleChildScrollView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[chip('Feed',0,Icons.forum),chip(tr('Discover','Cari'),1,Icons.search),chip(tr('Friends','Teman'),2,Icons.people),chip(tr('Requests','Permintaan'),3,Icons.mail),chip(tr('Messages','Pesan'),4,Icons.chat),chip(tr('Saved','Tersimpan'),5,Icons.bookmark),chip(tr('Profile','Profil'),6,Icons.person)])),
+   Expanded(child:IndexedStack(index:tab,children:[feed(),discover(),friendList(),requests(),messages(),savedView(),profileView()]))
+  ]);
+ }
+ Widget authView()=>Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:_line)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Icon(Icons.public,color:_cyan,size:42),Text(tr('Join the global community','Gabung komunitas global'),textAlign:TextAlign.center,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),const SizedBox(height:12),if(register)TextField(controller:display,decoration:InputDecoration(labelText:tr('Display name','Nama tampilan'))),if(register)TextField(controller:country,decoration:InputDecoration(labelText:tr('Country','Negara'))),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email')),TextField(controller:password,obscureText:true,decoration:InputDecoration(labelText:tr('Password','Kata sandi'))),const SizedBox(height:12),FilledButton(onPressed:busy?null:auth,child:Text(register?tr('Create account','Buat akun'):tr('Sign in','Masuk'))),TextButton(onPressed:()=>setState(()=>register=!register),child:Text(register?tr('Have an account? Sign in','Sudah punya akun? Masuk'):tr('Create a new account','Buat akun baru')))]))));
+ Widget chip(String label,int i,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:14,color:tab==i?Colors.white:_muted),label:Text(label,style:const TextStyle(fontSize:10)),selected:tab==i,onSelected:(_){setState(()=>tab=i);if(i==1)searchPeople(search.text);},selectedColor:_blue,backgroundColor:_panel));
+ Widget feed()=>RefreshIndicator(onRefresh:reload,child:ListView(padding:const EdgeInsets.all(14),children:[Text(tr('GLOBAL DISCUSSIONS','DISKUSI GLOBAL'),style:const TextStyle(color:_cyan,fontSize:9,letterSpacing:1)),if(posts.isEmpty)empty(Icons.forum,tr('No posts yet','Belum ada postingan'),tr('Create the first discussion.','Buat diskusi pertama.')),...posts.map(postCard)]));
+ Widget postCard(Map<String,dynamic> p){final id=_s(p['id']),uid=_s(p['user_id']);final liked=likes.any((x)=>_s(x['post_id'])==id&&_s(x['user_id'])==api.userId);final count=likes.where((x)=>_s(x['post_id'])==id).length;return Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:_line)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[CircleAvatar(backgroundColor:_blue,child:Text(name(uid)[0].toUpperCase())),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(name(uid),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),Text(_s(profiles[uid]?['country'])+' • '+_s(p['category']),style:const TextStyle(fontSize:9,color:_muted))])),PopupMenuButton<String>(onSelected:(v){if(v=='report')report(uid,postId:id);if(v=='block')block(uid);if(v=='delete')run(()=>api.deletePost(id));},itemBuilder:(_)=>[if(uid!=api.userId)PopupMenuItem(value:'report',child:Text(tr('Report','Laporkan'))),if(uid!=api.userId)PopupMenuItem(value:'block',child:Text(tr('Block','Blokir'))),if(uid==api.userId)PopupMenuItem(value:'delete',child:Text(tr('Delete','Hapus')))])]),const SizedBox(height:8),Text(_s(p['body']),style:const TextStyle(fontSize:12,height:1.4)),const Divider(color:_line),Row(children:[TextButton.icon(onPressed:()=>run(()async{await api.toggleLike(id,liked);}),icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pinkAccent:_muted,size:17),label:Text('$count')),TextButton.icon(onPressed:()=>comments(p),icon:const Icon(Icons.comment_outlined,size:16),label:Text(tr('Comment','Komentar'))),const Spacer(),IconButton(onPressed:()=>run(()async{await api.toggleSaved(id,saved.contains(id));}),icon:Icon(saved.contains(id)?Icons.bookmark:Icons.bookmark_border,color:_cyan))]));}
+ Widget discover()=>ListView(padding:const EdgeInsets.all(14),children:[TextField(controller:search,onChanged:(v){debounce?.cancel();debounce=Timer(const Duration(milliseconds:350),()=>searchPeople(v));},decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search name, country, interest','Cari nama, negara, minat'),filled:true,fillColor:_panel)),const SizedBox(height:10),...people.map((p){final id=_s(p['user_id']);final f=friends.contains(id),pending=outgoing.any((x)=>_s(x['receiver_id'])==id);return member(p,f?tr('Friends','Teman'):pending?tr('Pending','Menunggu'):tr('Add','Tambah'),f||pending?null:()=>run(()=>api.sendRequest(id),success:tr('Request sent.','Permintaan dikirim.')));})]);
+ Widget member(Map<String,dynamic> p,String label,VoidCallback? tap)=>Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(11),border:Border.all(color:_line)),child:Row(children:[CircleAvatar(backgroundColor:_blue,child:Text(_s(p['display_name']).isEmpty?'Z':_s(p['display_name'])[0].toUpperCase())),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_s(p['display_name']),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),Text(_s(p['country'])+' • '+_s(p['interests']),style:const TextStyle(fontSize:9,color:_muted))])),OutlinedButton(onPressed:tap,child:Text(label,style:const TextStyle(fontSize:9))) ]));
+ Widget friendList()=>ListView(padding:const EdgeInsets.all(14),children:[if(friends.isEmpty)empty(Icons.people,tr('No friends yet','Belum ada teman'),tr('Find members to connect.','Cari anggota untuk terhubung.')),...friends.map((id)=>member(profiles[id]??{'display_name':name(id),'country':'','interests':''},tr('Message','Pesan'),()=>chat(id)))]);
+ Widget requests()=>ListView(padding:const EdgeInsets.all(14),children:[Text(tr('INCOMING REQUESTS','PERMINTAAN MASUK'),style:const TextStyle(color:_cyan,fontSize:9)),if(incoming.isEmpty)empty(Icons.mail,tr('No requests','Tidak ada permintaan'),tr('New requests appear here.','Permintaan baru muncul di sini.')),...incoming.map((r){final id=_s(r['sender_id']);return Column(children:[member(profiles[id]??{'display_name':name(id),'country':'','interests':''},tr('Accept','Terima'),()=>run(()=>api.respondRequest(_s(r['id']),true),success:tr('Accepted.','Diterima.'))),TextButton(onPressed:()=>run(()=>api.respondRequest(_s(r['id']),false)),child:Text(tr('Decline','Tolak')))]);}),Text(tr('SENT REQUESTS','PERMINTAAN TERKIRIM'),style:const TextStyle(color:_cyan,fontSize:9)),...outgoing.map((r)=>Text(name(_s(r['receiver_id']))+' • '+tr('Pending','Menunggu'),style:const TextStyle(color:_muted,fontSize:10)))]);
+ Widget messages()=>ListView(padding:const EdgeInsets.all(14),children:[if(friends.isEmpty)empty(Icons.chat,tr('Inbox empty','Kotak pesan kosong'),tr('Add a friend to start chatting.','Tambah teman untuk mulai chat.')),...friends.map((id)=>ListTile(leading:CircleAvatar(backgroundColor:_blue,child:Text(name(id)[0])),title:Text(name(id)),subtitle:Text(_s(profiles[id]?['country']),style:const TextStyle(color:_muted)),onTap:()=>chat(id)))]);
+ Widget savedView()=>ListView(padding:const EdgeInsets.all(14),children:[if(saved.isEmpty)empty(Icons.bookmark,tr('No saved posts','Belum ada postingan tersimpan'),tr('Save posts to read later.','Simpan postingan untuk nanti.')),...posts.where((p)=>saved.contains(_s(p['id']))).map(postCard)]);
+ Widget profileView(){final n=TextEditingController(text:_s(me?['display_name'])),c=TextEditingController(text:_s(me?['country'])),i=TextEditingController(text:_s(me?['interests']));return ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:30,backgroundColor:_blue,child:Icon(Icons.person,size:30)),Text(_s(api.email),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),TextField(controller:n,decoration:InputDecoration(labelText:tr('Display name','Nama tampilan'))),TextField(controller:c,decoration:InputDecoration(labelText:tr('Country','Negara'))),TextField(controller:i,decoration:InputDecoration(labelText:tr('Interests','Minat'))),FilledButton(onPressed:()=>run(()=>api.updateProfile(n.text,c.text,i.text),success:tr('Profile saved.','Profil disimpan.')),child:Text(tr('Save profile','Simpan profil'))),OutlinedButton(onPressed:logout,child:Text(tr('Sign out','Keluar'))]);}
+ Widget empty(IconData i,String a,String b)=>Padding(padding:const EdgeInsets.all(24),child:Column(children:[Icon(i,color:_muted,size:34),Text(a,style:const TextStyle(fontWeight:FontWeight.bold)),Text(b,textAlign:TextAlign.center,style:const TextStyle(color:_muted,fontSize:10))]));
 }
 
-class _CommunityHubState extends State<CommunityHub> {
-  int section = 0;
-  bool loading = true;
-  final search = TextEditingController();
-  final composer = TextEditingController();
-  final Set<String> friends = {};
-  final Set<String> requests = {'Lina Chen'};
-  final Set<String> outgoing = {};
-  final Set<String> blocked = {};
-  final Map<String, List<Map<String, String>>> chats = {};
-  final List<Map<String, String>> posts = [
-    {'name':'Ari Pratama','country':'Indonesia','body':'What economic sectors do you think will grow fastest in Southeast Asia?','time':'Today'},
-    {'name':'Lina Chen','country':'Singapore','body':'I am following regional trade developments. What is your view on supply-chain diversification?','time':'2h'},
-    {'name':'Mateo Ruiz','country':'Spain','body':'How can small businesses prepare for changes in global interest rates?','time':'4h'},
-  ];
-  final List<Map<String, String>> people = [
-    {'name':'Lina Chen','country':'Singapore','interest':'International trade','initial':'L'},
-    {'name':'Mateo Ruiz','country':'Spain','interest':'Macroeconomics','initial':'M'},
-    {'name':'Aisha Khan','country':'Malaysia','interest':'Business & finance','initial':'A'},
-    {'name':'Kenji Sato','country':'Japan','interest':'Global markets','initial':'K'},
-    {'name':'Amara Okafor','country':'Nigeria','interest':'Development economics','initial':'A'},
-  ];
+class _Comments extends StatefulWidget{final CommunityBackend api;final Map<String,dynamic> post;final bool indonesian;const _Comments({required this.api,required this.post,required this.indonesian});@override State<_Comments> createState()=>_CommentsState();}
+class _CommentsState extends State<_Comments>{final input=TextEditingController();List<Map<String,dynamic>> rows=[];bool loading=true;String tr(String a,String b)=>widget.indonesian?b:a;@override void initState(){super.initState();load();}Future<void> load()async{try{final r=await widget.api.comments(_s(widget.post['id']));if(mounted)setState((){rows=r;loading=false;});}catch(e){if(mounted)setState(()=>loading=false);}}Future<void> send()async{if(input.text.trim().isEmpty)return;try{await widget.api.addComment(_s(widget.post['id']),input.text.trim());input.clear();await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}}@override void dispose(){input.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('Comments','Komentar'))),body:Column(children:[Expanded(child:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[Text(_s(widget.post['body'])),const Divider(color:_line),...rows.map((r)=>ListTile(title:Text('Member'),subtitle:Text(_s(r['body']))))])),SafeArea(child:Row(children:[Expanded(child:TextField(controller:input,decoration:InputDecoration(hintText:tr('Write a comment…','Tulis komentar…')))),IconButton(onPressed:send,icon:const Icon(Icons.send))]))]));}
 
-  String tr(String en, String id) => widget.indonesian ? id : en;
-
-  @override
-  void initState() { super.initState(); _load(); }
-  @override
-  void dispose() { search.dispose(); composer.dispose(); super.dispose(); }
-
-  Future<void> _load() async {
-    final p = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      friends.addAll(p.getStringList('zf_friends') ?? []);
-      requests
-        ..clear()
-        ..addAll(p.getStringList('zf_requests') ?? ['Lina Chen']);
-      outgoing.addAll(p.getStringList('zf_outgoing') ?? []);
-      blocked.addAll(p.getStringList('zf_blocked') ?? []);
-      final raw = p.getString('zf_chats');
-      if (raw != null) {
-        try {
-          final decoded = jsonDecode(raw) as Map<String, dynamic>;
-          for (final e in decoded.entries) {
-            chats[e.key] = (e.value as List).map((m) => Map<String,String>.from(m)).toList();
-          }
-        } catch (_) {}
-      }
-      loading = false;
-    });
-  }
-
-  Future<void> _save() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setStringList('zf_friends', friends.toList());
-    await p.setStringList('zf_requests', requests.toList());
-    await p.setStringList('zf_outgoing', outgoing.toList());
-    await p.setStringList('zf_blocked', blocked.toList());
-    await p.setString('zf_chats', jsonEncode(chats));
-  }
-
-  void _toast(String message) => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message), behavior: SnackBarBehavior.floating, backgroundColor: const Color(0xFF172B49)));
-
-  @override
-  Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
-    return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(15,14,15,8), child: Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('CONNECT PERSPECTIVES','HUBUNGKAN PERSPEKTIF'), style: const TextStyle(color:_cyan,fontSize:9,letterSpacing:1,fontWeight:FontWeight.bold)),
-          Text(tr('Community','Komunitas'), style: const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),
-        ])),
-        IconButton(onPressed: _newPost, icon: const Icon(Icons.add_circle_outline,color:_cyan), tooltip: tr('Create post','Buat postingan')),
-      ])),
-      SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal:12), child: Row(children: [
-        _tab(tr('Discussions','Diskusi'),0,Icons.forum_outlined),
-        _tab(tr('Find Friends','Cari Teman'),1,Icons.person_search_outlined),
-        _tab(tr('Friends','Teman'),2,Icons.people_outline),
-        _tab(tr('Messages','Pesan'),3,Icons.chat_bubble_outline),
-        _tab(tr('Requests','Permintaan'),4,Icons.mark_email_unread_outlined),
-      ])),
-      const SizedBox(height:8),
-      Expanded(child: IndexedStack(index:section,children:[
-        _discussions(),_findFriends(),_friends(),_messages(),_requests()
-      ])),
-    ]);
-  }
-
-  Widget _tab(String title,int index,IconData icon) => Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(
-    avatar:Icon(icon,size:15,color:section==index?Colors.white:_muted),
-    label:Text(title,style:const TextStyle(fontSize:10)),
-    selected:section==index,onSelected:(_)=>setState(()=>section=index),
-    selectedColor:_blue,backgroundColor:_panel,side:BorderSide(color:section==index?_blue:_line),
-  ));
-
-  Widget _discussions() => ListView(padding:const EdgeInsets.fromLTRB(15,5,15,22),children:[
-    _searchField(tr('Search discussions','Cari diskusi')),
-    const SizedBox(height:8),
-    ...posts.map((p)=>Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:_line)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[CircleAvatar(radius:15,backgroundColor:_blue,child:Text(p['name']![0])),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(p['name']!,style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),Text('${p['country']} • ${p['time']}',style:const TextStyle(fontSize:9,color:_muted))])),IconButton(onPressed:()=>_report(p['name']!),icon:const Icon(Icons.more_horiz,color:_muted,size:19))]),
-      const SizedBox(height:8),Text(p['body']!,style:const TextStyle(fontSize:12,height:1.4)),
-      const SizedBox(height:9),Row(children:[TextButton.icon(onPressed:()=>_toast(tr('Discussion saved locally.','Diskusi disimpan secara lokal.')),icon:const Icon(Icons.bookmark_border,size:15),label:Text(tr('Save','Simpan'),style:const TextStyle(fontSize:10))),const Spacer(),TextButton(onPressed:()=>_toast(tr('Comments will be available in the connected community service.','Komentar tersedia setelah layanan komunitas terhubung.')),child:Text(tr('Comment','Komentar'),style:const TextStyle(fontSize:10)))])
-    ]))),
-    _note(tr('Discussion posts are sample content in this offline prototype.','Postingan diskusi adalah contoh dalam prototipe offline ini.')),
-  ]);
-
-  Widget _findFriends() => ListView(padding:const EdgeInsets.fromLTRB(15,5,15,20),children:[
-    _searchField(tr('Search people, countries or interests','Cari orang, negara, atau minat')),
-    const SizedBox(height:10),
-    ...people.where((p)=>!blocked.contains(p['name'])).where((p)=>search.text.isEmpty || p.values.join(' ').toLowerCase().contains(search.text.toLowerCase())).map((p)=>_personCard(p,action: friends.contains(p['name'])?tr('Added','Ditambahkan'):outgoing.contains(p['name'])?tr('Pending','Menunggu'):tr('Add','Tambah'),onTap:(){setState(()=>outgoing.add(p['name']!));_save();_toast(tr('Friend request saved on this device.','Permintaan teman tersimpan di perangkat ini.'));})),
-    _note(tr('These are sample community profiles. Real cross-user friend requests need accounts and a server.','Ini profil contoh. Permintaan pertemanan lintas pengguna membutuhkan akun dan server.')),
-  ]);
-
-  Widget _friends() => ListView(padding:const EdgeInsets.all(15),children:[
-    if(friends.isEmpty) _empty(Icons.people_outline,tr('No friends yet','Belum ada teman'),tr('Accept a request or find people to connect with.','Terima permintaan atau cari orang untuk terhubung.')),
-    ...friends.where((n)=>!blocked.contains(n)).map((n)=>_personCard(_person(n),action:tr('Chat','Chat'),onTap:()=>_openChat(n))),
-  ]);
-
-  Widget _requests() => ListView(padding:const EdgeInsets.all(15),children:[
-    if(requests.isEmpty) _empty(Icons.mark_email_read_outlined,tr('No pending requests','Tidak ada permintaan'),tr('New friend requests will appear here.','Permintaan pertemanan baru akan muncul di sini.')),
-    ...requests.map((n)=>_personCard(_person(n),action:tr('Accept','Terima'),onTap:(){setState((){requests.remove(n);friends.add(n);chats.putIfAbsent(n,()=>[]);});_save();_toast(tr('You are now connected with $n.','Sekarang kamu terhubung dengan $n.'));},secondary:tr('Decline','Tolak'),onSecondary:(){setState(()=>requests.remove(n));_save();})),
-  ]);
-
-  Widget _messages() => ListView(padding:const EdgeInsets.all(15),children:[
-    if(friends.isEmpty) _empty(Icons.chat_bubble_outline,tr('Your inbox is empty','Kotak pesan kosong'),tr('Add friends first to start a conversation.','Tambahkan teman terlebih dahulu untuk memulai percakapan.')),
-    ...friends.where((n)=>!blocked.contains(n)).map((n){final msgs=chats[n]??[];final last=msgs.isEmpty?tr('Start a conversation','Mulai percakapan'):msgs.last['text']!;return ListTile(contentPadding:const EdgeInsets.symmetric(vertical:4),leading:CircleAvatar(backgroundColor:_blue,child:Text(n[0])),title:Text(n,style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold)),subtitle:Text(last,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:_muted)),trailing:const Icon(Icons.chevron_right,color:_muted),onTap:()=>_openChat(n));}),
-    _note(tr('Messages are stored locally on this device in this prototype; they are not delivered to other users yet.','Pesan tersimpan lokal di perangkat ini; belum terkirim ke pengguna lain.')),
-  ]);
-
-  Map<String,String> _person(String name) => people.firstWhere((p)=>p['name']==name,orElse:()=>{'name':name,'country':'Community','interest':'Member','initial':name.isEmpty?'?':name[0]});
-  Widget _personCard(Map<String,String> p,{required String action,required VoidCallback onTap,String? secondary,VoidCallback? onSecondary}) => Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(11),border:Border.all(color:_line)),child:Row(children:[
-    CircleAvatar(backgroundColor:const Color(0xFF1B3D70),child:Text(p['initial']??p['name']![0],style:const TextStyle(color:Colors.white))),
-    const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(p['name']!,style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),Text('${p['country']} • ${p['interest']}',style:const TextStyle(fontSize:9,color:_muted))])),
-    if(secondary!=null)TextButton(onPressed:onSecondary,child:Text(secondary,style:const TextStyle(fontSize:9))),
-    OutlinedButton(onPressed:action==tr('Pending','Menunggu')||action==tr('Added','Ditambahkan')?null:onTap,style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:10),minimumSize:const Size(0,32)),child:Text(action,style:const TextStyle(fontSize:9))),
-  ]));
-
-  Widget _searchField(String hint) => TextField(controller:search,onChanged:(_)=>setState((){}),style:const TextStyle(fontSize:11),decoration:InputDecoration(prefixIcon:const Icon(Icons.search,size:18),hintText:hint,hintStyle:const TextStyle(fontSize:10,color:_muted),filled:true,fillColor:_panel,contentPadding:const EdgeInsets.symmetric(vertical:0),border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:const BorderSide(color:_line)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:const BorderSide(color:_line))));
-
-  Widget _empty(IconData icon,String title,String detail)=>Padding(padding:const EdgeInsets.only(top:55),child:Column(children:[Icon(icon,size:38,color:_muted),const SizedBox(height:10),Text(title,style:const TextStyle(fontSize:14,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(detail,textAlign:TextAlign.center,style:const TextStyle(fontSize:10,color:_muted))]));
-  Widget _note(String text)=>Padding(padding:const EdgeInsets.only(top:12,bottom:8),child:Text(text,style:const TextStyle(color:_muted,fontSize:9,height:1.4)));
-
-  Future<void> _newPost() async {
-    final c=TextEditingController();
-    final result=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('Create discussion','Buat diskusi')),content:TextField(controller:c,maxLines:4,decoration:InputDecoration(hintText:tr('Share an economic idea or question…','Bagikan ide atau pertanyaan ekonomi…'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel','Batal'))),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:Text(tr('Post','Kirim')))]));
-    if(result!=null&&result.isNotEmpty){setState(()=>posts.insert(0,{'name':'You','country':'Your profile','body':result,'time':tr('Just now','Baru saja')}));}
-    c.dispose();
-  }
-
-  void _openChat(String name) {
-    chats.putIfAbsent(name,()=>[]);
-    Navigator.push(context,MaterialPageRoute(builder:(_)=>_ChatPage(name:name,initial:chats[name]!,indonesian:widget.indonesian,onChanged:(m){setState(()=>chats[name]=m);_save();},onBlock:()=>_block(name),onReport:()=>_report(name))));
-  }
-
-  Future<void> _block(String name) async {setState(()=>blocked.add(name));await _save();if(mounted)_toast(tr('$name has been blocked on this device.','$name diblokir di perangkat ini.'));}
-  void _report(String name)=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('Report $name?','Laporkan $name?')),content:Text(tr('This demo records no report on a server. In the full service, reports go to moderation.','Demo ini belum mengirim laporan ke server. Pada layanan penuh, laporan diteruskan ke moderasi.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close','Tutup'))),TextButton(onPressed:(){Navigator.pop(ctx);_block(name);},child:Text(tr('Block user','Blokir pengguna')))]));
-
-  Future<void> _openChatTranslation(String text, bool from, void Function(String) done) async {
-    try {
-      final pair=widget.indonesian?'en|id':'id|en';
-      final uri=Uri.https('api.mymemory.translated.net','/get',{'q':text,'langpair':pair});
-      final response=await http.get(uri).timeout(const Duration(seconds:12));
-      if(response.statusCode==200){final data=jsonDecode(response.body);final translated=data['responseData']?['translatedText'];if(translated is String&&translated.isNotEmpty){done(translated);return;}}
-      throw Exception('translation unavailable');
-    } catch(_){_toast(tr('Translation unavailable. Check your internet connection.','Terjemahan tidak tersedia. Periksa koneksi internet.'));}
-  }
-}
-
-class _ChatPage extends StatefulWidget {
-  final String name; final List<Map<String,String>> initial; final bool indonesian;
-  final ValueChanged<List<Map<String,String>>> onChanged; final VoidCallback onBlock,onReport;
-  const _ChatPage({required this.name,required this.initial,required this.indonesian,required this.onChanged,required this.onBlock,required this.onReport});
-  @override State<_ChatPage> createState()=>_ChatPageState();
-}
-class _ChatPageState extends State<_ChatPage>{
-  late List<Map<String,String>> messages;
-  final input=TextEditingController();
-  String tr(String en,String id)=>widget.indonesian?id:en;
-  @override void initState(){super.initState();messages=widget.initial.map((e)=>Map<String,String>.from(e)).toList();}
-  @override void dispose(){input.dispose();super.dispose();}
-  void send(){final text=input.text.trim();if(text.isEmpty)return;setState(()=>messages.add({'text':text,'mine':'1','time':DateTime.now().toIso8601String()}));input.clear();widget.onChanged(messages);}
-  Future<void> translate(int i) async {
-    final msg=messages[i];if(msg['translated']!=null){setState(()=>msg.remove('translated'));widget.onChanged(messages);return;}
-    try{final pair=widget.indonesian?'en|id':'id|en';final uri=Uri.https('api.mymemory.translated.net','/get',{'q':msg['text']!,'langpair':pair});final res=await http.get(uri).timeout(const Duration(seconds:12));final value=jsonDecode(res.body)['responseData']['translatedText'];if(value is String){setState(()=>msg['translated']=value);widget.onChanged(messages);}}
-    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Could not translate. Check internet.','Gagal menerjemahkan. Periksa internet.'))));}
-  }
-  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Row(children:[CircleAvatar(radius:15,backgroundColor:_blue,child:Text(widget.name[0])),const SizedBox(width:8),Text(widget.name,style:const TextStyle(fontSize:14))]),actions:[PopupMenuButton<String>(onSelected:(v)=>v=='block'?widget.onBlock():widget.onReport(),itemBuilder:(_)=>[PopupMenuItem(value:'block',child:Text(tr('Block','Blokir'))),PopupMenuItem(value:'report',child:Text(tr('Report','Laporkan')))])]),body:Column(children:[
-    Expanded(child:messages.isEmpty?Center(child:Text(tr('Say hello to start this local demo chat.','Sapa teman untuk memulai chat demo lokal.'),style:const TextStyle(color:_muted,fontSize:11))):ListView.builder(padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(ctx,i){final m=messages[i];final mine=m['mine']=='1';return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(constraints:const BoxConstraints(maxWidth:290),margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:mine?const Color(0xFF153C78):_panel,borderRadius:BorderRadius.circular(12)),child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Align(alignment:Alignment.centerLeft,child:Text(m['text']!,style:const TextStyle(fontSize:12,height:1.4))),if(m['translated']!=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerLeft,child:Text(m['translated']!,style:const TextStyle(color:_cyan,fontSize:11)))),TextButton(onPressed:()=>translate(i),style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(0,24)),child:Text(m['translated']==null?tr('Translate','Terjemahkan'):tr('Hide translation','Sembunyikan terjemahan'),style:const TextStyle(fontSize:9,color:_cyan)))])));})),
-    SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(10,6,10,10),child:Row(children:[Expanded(child:TextField(controller:input,onSubmitted:(_)=>send(),minLines:1,maxLines:4,decoration:InputDecoration(hintText:tr('Write a message…','Tulis pesan…'),filled:true,fillColor:_panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:const BorderSide(color:_line)),contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:10)))),const SizedBox(width:7),IconButton.filled(onPressed:send,icon:const Icon(Icons.send,size:18))])))
-  ]));
-}
+class _Chat extends StatefulWidget{final CommunityBackend api;final String id,title;final bool indonesian;const _Chat({required this.api,required this.id,required this.title,required this.indonesian});@override State<_Chat> createState()=>_ChatState();}
+class _ChatState extends State<_Chat>{final input=TextEditingController();List<Map<String,dynamic>> rows=[];Timer? timer;bool loading=true;String? error;String tr(String a,String b)=>widget.indonesian?b:a;@override void initState(){super.initState();refresh();timer=Timer.periodic(const Duration(seconds:5),(_)=>refresh());}Future<void> refresh()async{try{final r=await widget.api.messages(widget.id);if(mounted)setState((){rows=r;loading=false;error=null;});}catch(e){if(mounted)setState(()=>error='$e');}}Future<void> send()async{final v=input.text.trim();if(v.isEmpty)return;try{await widget.api.sendMessage(widget.id,v);input.clear();await refresh();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}}@override void dispose(){timer?.cancel();input.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.title)),body:Column(children:[if(error!=null)Text(error!,style:const TextStyle(color:Colors.orange,fontSize:10)),Expanded(child:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(12),children:rows.map((m){final mine=_s(m['sender_id'])==widget.api.userId;return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(11),constraints:const BoxConstraints(maxWidth:290),decoration:BoxDecoration(color:mine?const Color(0xFF153C78):_panel,borderRadius:BorderRadius.circular(12)),child:Text(_s(m['body']))));}).toList())),SafeArea(child:Row(children:[Expanded(child:TextField(controller:input,onSubmitted:(_)=>send(),decoration:InputDecoration(hintText:tr('Write a message…','Tulis pesan…')))),IconButton(onPressed:send,icon:const Icon(Icons.send))]))]));}
