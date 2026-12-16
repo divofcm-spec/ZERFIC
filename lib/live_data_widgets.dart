@@ -372,7 +372,7 @@ class _MarketWavePainter extends CustomPainter {
       final phase = progress * math.pi * 2 + wave * 1.25;
       for (var x = 0.0; x <= size.width; x += 2) {
         final t = x / size.width;
-        final envelope = math.sin(t * math.pi).clamp(.12, 1.0);
+        final envelope = math.sin(t * math.pi).clamp(.12, 1.0).toDouble();
         final y = base + math.sin(t * math.pi * 3.2 + phase) * amp * envelope
             + math.sin(t * math.pi * 7 + phase * .7) * amp * .18;
         if (x == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
