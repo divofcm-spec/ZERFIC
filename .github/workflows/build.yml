@@ -23,7 +23,40 @@ jobs:
         run: flutter create --platforms=android --org com.divofcm --project-name zerfic_media zerfic_build
 
       - name: Add ZERFIC MEDIA application code
-        run: cp lib/main.dart zerfic_build/lib/main.dart
+        run: |
+          cp lib/main.dart zerfic_build/lib/main.dart
+          mkdir -p zerfic_build/assets
+
+      - name: Create clean ZERFIC globe app icon
+        working-directory: zerfic_build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          cat > assets/zerfic_icon.svg <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="116" fill="#071329"/>
+            <circle cx="256" cy="256" r="158" fill="#1768D8" stroke="#79CFFF" stroke-width="9"/>
+            <path d="M118 206l45-64 61-22 48 29 18 46-39 31-10 48-42 26-48-25-33-43z" fill="#D7E9FA"/>
+            <path d="M270 276l52-25 58 18 22 48-29 66-55 31-36-42-20-54z" fill="#D7E9FA"/>
+            <ellipse cx="256" cy="256" rx="82" ry="158" fill="none" stroke="#9ADFFF" stroke-width="5" opacity=".65"/>
+            <ellipse cx="256" cy="256" rx="158" ry="62" fill="none" stroke="#9ADFFF" stroke-width="5" opacity=".55"/>
+            <path d="M86 300c98 105 236 91 340-83" fill="none" stroke="#BDEBFF" stroke-width="17" stroke-linecap="round"/>
+          </svg>
+          SVG
+          convert -background none assets/zerfic_icon.svg -resize 1024x1024 assets/zerfic_icon.png
+          cat >> pubspec.yaml <<'YAML'
+
+          dev_dependencies:
+            flutter_launcher_icons: ^0.14.4
+
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/zerfic_icon.png"
+            adaptive_icon_background: "#071329"
+            adaptive_icon_foreground: "assets/zerfic_icon.png"
+          YAML
+          dart run flutter_launcher_icons
 
       - name: Set Android application name
         run: sed -i 's/android:label="zerfic_media"/android:label="ZERFIC MEDIA"/' zerfic_build/android/app/src/main/AndroidManifest.xml
