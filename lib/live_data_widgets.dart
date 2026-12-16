@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'live_data_service.dart';
@@ -68,15 +69,13 @@ class _LiveNewsFeedState extends State<LiveNewsFeed> {
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Padding(
-                padding: EdgeInsets.all(22),
-                child: Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Center(child: ZerficWaveLoader()),
               );
             }
             if (snapshot.hasError) {
               return _state(
-                'Could not load live news. Check your connection and retry.',
+                'Live news could not be reached. Check your connection or try again shortly. Details: ${snapshot.error}',
                 onTap: refresh,
               );
             }
@@ -255,9 +254,7 @@ class _LiveEconomyPanelState extends State<LiveEconomyPanel> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: Center(child: ZerficWaveLoader(compact: true)),
                 );
               }
               if (snapshot.hasError) {
@@ -320,4 +317,90 @@ class _LiveEconomyPanelState extends State<LiveEconomyPanel> {
     if (number >= 1e9) return '\${(number / 1e9).toStringAsFixed(1)}B';
     return '\${number.toStringAsFixed(0)}';
   }
+}
+
+class ZerficWaveLoader extends StatefulWidget {
+  final bool compact;
+  const ZerficWaveLoader({super.key, this.compact = false});
+  @override
+  State<ZerficWaveLoader> createState() => _ZerficWaveLoaderState();
+}
+
+class _ZerficWaveLoaderState extends State<ZerficWaveLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1750),
+  )..repeat();
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: widget.compact ? 118 : 190,
+      height: widget.compact ? 34 : 56,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) => CustomPaint(
+          painter: _MarketWavePainter(_controller.value),
+          child: widget.compact ? const SizedBox.expand() : const Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: 1),
+              child: Text('SYNCING GLOBAL DATA', style: TextStyle(
+                color: _muted, fontSize: 8, letterSpacing: 1.7,
+                fontWeight: FontWeight.w700,
+              )),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MarketWavePainter extends CustomPainter {
+  final double progress;
+  const _MarketWavePainter(this.progress);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height * .62;
+    for (var wave = 0; wave < 3; wave++) {
+      final path = Path();
+      final amp = h * (wave == 0 ? .30 : wave == 1 ? .19 : .11);
+      final base = h * (.49 + wave * .07);
+      final phase = progress * math.pi * 2 + wave * 1.25;
+      for (var x = 0.0; x <= size.width; x += 2) {
+        final t = x / size.width;
+        final envelope = math.sin(t * math.pi).clamp(.12, 1.0);
+        final y = base + math.sin(t * math.pi * 3.2 + phase) * amp * envelope
+            + math.sin(t * math.pi * 7 + phase * .7) * amp * .18;
+        if (x == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
+      }
+      final color = wave == 0 ? _cyan : wave == 1
+          ? const Color(0xFF398DFF) : const Color(0xFF8AABFF);
+      canvas.drawPath(path, Paint()
+        ..color = color.withOpacity(.18)
+        ..style = PaintingStyle.stroke ..strokeWidth = 6
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+      canvas.drawPath(path, Paint()
+        ..color = color.withOpacity(wave == 0 ? .95 : .55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = wave == 0 ? 2.2 : 1.4
+        ..strokeCap = StrokeCap.round);
+    }
+    final x = progress * size.width;
+    final scan = Paint()..shader = LinearGradient(colors: [
+      _cyan.withOpacity(0), _cyan.withOpacity(.55), _cyan.withOpacity(0),
+    ]).createShader(Rect.fromLTWH(x - 15, 0, 30, h));
+    canvas.drawRect(Rect.fromLTWH(x - 15, 0, 30, h), scan);
+    final y = h * .48 + math.sin(progress * math.pi * 2) * h * .16;
+    canvas.drawCircle(Offset(x, y), 3, Paint()..color = Colors.white.withOpacity(.95));
+    canvas.drawCircle(Offset(x, y), 7, Paint()
+      ..color = _cyan.withOpacity(.28)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+  }
+  @override
+  bool shouldRepaint(covariant _MarketWavePainter old) => old.progress != progress;
 }
