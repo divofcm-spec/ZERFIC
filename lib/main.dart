@@ -150,7 +150,7 @@ class _AppShellState extends State<AppShell> {
     indicatorColor: blue.withOpacity(.17),
     selectedIndex: tab, onDestinationSelected: go,
     labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-    destinations: const [
+    destinations: [
       NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: indonesian ? 'Beranda' : 'Home'),
       NavigationDestination(icon: Icon(Icons.show_chart), selectedIcon: Icon(Icons.query_stats), label: indonesian ? 'Pasar' : 'Markets'),
       NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: indonesian ? 'Jelajahi' : 'Discover'),
