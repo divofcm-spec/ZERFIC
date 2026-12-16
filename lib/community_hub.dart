@@ -24,6 +24,7 @@ class _CommunityHubState extends State<CommunityHub> {
   final composer = TextEditingController();
   final Set<String> friends = {};
   final Set<String> requests = {'Lina Chen'};
+  final Set<String> outgoing = {};
   final Set<String> blocked = {};
   final Map<String, List<Map<String, String>>> chats = {};
   final List<Map<String, String>> posts = [
@@ -54,6 +55,7 @@ class _CommunityHubState extends State<CommunityHub> {
       requests
         ..clear()
         ..addAll(p.getStringList('zf_requests') ?? ['Lina Chen']);
+      outgoing.addAll(p.getStringList('zf_outgoing') ?? []);
       blocked.addAll(p.getStringList('zf_blocked') ?? []);
       final raw = p.getString('zf_chats');
       if (raw != null) {
@@ -72,6 +74,7 @@ class _CommunityHubState extends State<CommunityHub> {
     final p = await SharedPreferences.getInstance();
     await p.setStringList('zf_friends', friends.toList());
     await p.setStringList('zf_requests', requests.toList());
+    await p.setStringList('zf_outgoing', outgoing.toList());
     await p.setStringList('zf_blocked', blocked.toList());
     await p.setString('zf_chats', jsonEncode(chats));
   }
@@ -125,7 +128,7 @@ class _CommunityHubState extends State<CommunityHub> {
   Widget _findFriends() => ListView(padding:const EdgeInsets.fromLTRB(15,5,15,20),children:[
     _searchField(tr('Search people, countries or interests','Cari orang, negara, atau minat')),
     const SizedBox(height:10),
-    ...people.where((p)=>!blocked.contains(p['name'])).where((p)=>search.text.isEmpty || p.values.join(' ').toLowerCase().contains(search.text.toLowerCase())).map((p)=>_personCard(p,action: friends.contains(p['name'])?tr('Added','Ditambahkan'):requests.contains(p['name'])?tr('Pending','Menunggu'):tr('Add','Tambah'),onTap:(){setState(()=>requests.add(p['name']!));_save();_toast(tr('Friend request saved on this device.','Permintaan teman tersimpan di perangkat ini.'));})),
+    ...people.where((p)=>!blocked.contains(p['name'])).where((p)=>search.text.isEmpty || p.values.join(' ').toLowerCase().contains(search.text.toLowerCase())).map((p)=>_personCard(p,action: friends.contains(p['name'])?tr('Added','Ditambahkan'):outgoing.contains(p['name'])?tr('Pending','Menunggu'):tr('Add','Tambah'),onTap:(){setState(()=>outgoing.add(p['name']!));_save();_toast(tr('Friend request saved on this device.','Permintaan teman tersimpan di perangkat ini.'));})),
     _note(tr('These are sample community profiles. Real cross-user friend requests need accounts and a server.','Ini profil contoh. Permintaan pertemanan lintas pengguna membutuhkan akun dan server.')),
   ]);
 
