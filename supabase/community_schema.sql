@@ -97,7 +97,7 @@ for each row execute function public.zerfic_profile_on_signup();
 
 create or replace function public.zerfic_accept_friend_request()
 returns trigger language plpgsql security definer set search_path=public
-as $$
+as $
 begin
  if new.status='accepted' and old.status='pending' then
   insert into public.community_friendships(user_a,user_b)
