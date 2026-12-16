@@ -25,6 +25,7 @@ jobs:
       - name: Add ZERFIC MEDIA application code
         run: |
           cp lib/main.dart zerfic_build/lib/main.dart
+          cp lib/community_hub.dart zerfic_build/lib/community_hub.dart
           mkdir -p zerfic_build/assets
 
       - name: Create clean ZERFIC globe app icon
@@ -44,6 +45,7 @@ jobs:
           </svg>
           SVG
           convert -background none assets/zerfic_icon.svg -resize 1024x1024 assets/zerfic_icon.png
+          sed -i '/^dependencies:/a\  http: ^1.2.2\n  shared_preferences: ^2.3.2' pubspec.yaml
           sed -i '/dev_dependencies:/a\  flutter_launcher_icons: ^0.14.4' pubspec.yaml
           cat >> pubspec.yaml <<'YAML'
 
@@ -57,8 +59,10 @@ jobs:
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Set Android application name
-        run: sed -i 's/android:label="zerfic_media"/android:label="ZERFIC MEDIA"/' zerfic_build/android/app/src/main/AndroidManifest.xml
+      - name: Set Android application name and internet permission
+        run: |
+          sed -i 's/android:label="zerfic_media"/android:label="ZERFIC MEDIA"/' zerfic_build/android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' zerfic_build/android/app/src/main/AndroidManifest.xml
 
       - name: Build release APK
         working-directory: zerfic_build
