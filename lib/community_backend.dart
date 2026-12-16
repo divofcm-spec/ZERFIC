@@ -26,10 +26,10 @@ class CommunityBackend {
  Future<void> deletePost(String id) async{_decode(await _request('DELETE','/rest/v1/community_posts',query:{'id':'eq.$id'}));}
  Future<List<Map<String,dynamic>>> comments(String id)=>_select('community_comments',{'select':'id,post_id,user_id,body,created_at','post_id':'eq.$id','order':'created_at.asc'});
  Future<void> addComment(String id,String body) async{await _insert('community_comments',{'post_id':id,'user_id':_userId,'body':body.trim()});}
- Future<List<Map<String,dynamic>>> likesForPosts(List<String> ids) async{if(ids.isEmpty)return [];return _select('community_likes',{'select':'post_id,user_id','post_id':'in.(\${ids.join(',')})'});}
+ Future<List<Map<String,dynamic>>> likesForPosts(List<String> ids) async{if(ids.isEmpty)return [];return _select('community_likes',{'select':'post_id,user_id','post_id':'in.(${ids.join(',')})'});}
  Future<bool> toggleLike(String id,bool liked) async{if(liked){_decode(await _request('DELETE','/rest/v1/community_likes',query:{'post_id':'eq.$id','user_id':'eq.$_userId'}));return false;}await _insert('community_likes',{'post_id':id,'user_id':_userId});return true;}
  Future<List<Map<String,dynamic>>> profiles(String term) async{final q=term.trim();final p=<String,String>{'select':'user_id,display_name,country,interests','limit':'60','order':'display_name.asc'};if(q.isNotEmpty)p['or']='(display_name.ilike.*$q*,country.ilike.*$q*,interests.ilike.*$q*)';return _select('community_profiles',p);}
- Future<List<Map<String,dynamic>>> profilesByIds(List<String> ids) async{if(ids.isEmpty)return [];return _select('community_profiles',{'select':'user_id,display_name,country,interests','user_id':'in.(\${ids.join(',')})'});}
+ Future<List<Map<String,dynamic>>> profilesByIds(List<String> ids) async{if(ids.isEmpty)return [];return _select('community_profiles',{'select':'user_id,display_name,country,interests','user_id':'in.(${ids.join(',')})'});}
  Future<List<Map<String,dynamic>>> incomingRequests()=>_select('community_friend_requests',{'select':'id,sender_id,receiver_id,status,created_at','receiver_id':'eq.$_userId','status':'eq.pending','order':'created_at.desc'});
  Future<List<Map<String,dynamic>>> outgoingRequests()=>_select('community_friend_requests',{'select':'id,sender_id,receiver_id,status,created_at','sender_id':'eq.$_userId','status':'eq.pending','order':'created_at.desc'});
  Future<List<Map<String,dynamic>>> friendships()=>_select('community_friendships',{'select':'id,user_a,user_b,created_at','or':'(user_a.eq.$_userId,user_b.eq.$_userId)','order':'created_at.desc'});
