@@ -8,7 +8,7 @@ class CommunityBackend {
  static final CommunityBackend instance=CommunityBackend._(); CommunityBackend._();
  String? _token,_refreshToken,_userId,_email;
  bool get signedIn=>_token!=null&&_userId!=null; String? get userId=>_userId; String? get email=>_email;
- Map<String,String> get _headers=>{'apikey':publishableKey,'Authorization':'Bearer \${_token??publishableKey}','Content-Type':'application/json','Accept':'application/json'};
+ Map<String,String> get _headers=>{'apikey':publishableKey,'Authorization':'Bearer ${_token??publishableKey}','Content-Type':'application/json','Accept':'application/json'};
  Future<void> restore() async {final p=await SharedPreferences.getInstance();final raw=p.getString(_sessionKey);if(raw==null)return;try{final m=jsonDecode(raw) as Map<String,dynamic>;_token=m['access_token'] as String?;_refreshToken=m['refresh_token'] as String?;_userId=m['user_id'] as String?;_email=m['email'] as String?;if((_token==null||_userId==null)&&_refreshToken!=null)await refreshSession();}catch(_){await signOut();}}
  Future<void> _persist() async {final p=await SharedPreferences.getInstance();await p.setString(_sessionKey,jsonEncode({'access_token':_token,'refresh_token':_refreshToken,'user_id':_userId,'email':_email}));}
  Future<void> _saveAuth(Map<String,dynamic> d) async {final u=d['user'] as Map<String,dynamic>?;_token=d['access_token'] as String?;_refreshToken=d['refresh_token'] as String?;_userId=u?['id'] as String? ?? _userId;_email=u?['email'] as String? ?? _email;if(_token==null||_userId==null)throw Exception('Akun belum memiliki sesi. Periksa verifikasi email, lalu masuk kembali.');await _persist();}
