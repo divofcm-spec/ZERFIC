@@ -15,6 +15,7 @@ const blue = Color(0xFF2878FF);
 const cyan = Color(0xFF56C8FF);
 const muted = Color(0xFF91A6CC);
 const green = Color(0xFF36D9AC);
+const silver = Color(0xFFB9C9E2);
 
 class ZerficMediaApp extends StatelessWidget {
   const ZerficMediaApp({super.key});
@@ -102,18 +103,25 @@ class _AppShellState extends State<AppShell> {
             shape: BoxShape.circle, border: Border.all(color: blue.withOpacity(.5), width: 2),
           ))),
         Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ShaderMask(shaderCallback: (r) => const LinearGradient(
-            colors: [Color(0xFF8AD5FF), Color(0xFF1768FF), Color(0xFFB5DFFF)],
-          ).createShader(r), child: const Text('Z', style: TextStyle(
-            color: Colors.white, fontSize: 100, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic))),
-          const SizedBox(height: 2),
-          const Text('ZERFIC MEDIA', style: TextStyle(fontSize: 25, letterSpacing: 4, fontWeight: FontWeight.w900)),
+          const ZerficMark(size: 112),
+          const SizedBox(height: 17),
+          const Text('ZERFIC MEDIA', style: TextStyle(fontSize: 24, letterSpacing: 3.2, fontWeight: FontWeight.w800)),
           const SizedBox(height: 7),
-          const Text('GLOBAL ECONOMIC INTELLIGENCE', style: TextStyle(color: Color(0xFFA9C4FF), fontSize: 9, letterSpacing: 1.2)),
-          const SizedBox(height: 65),
-          SizedBox(width: 105, child: LinearProgressIndicator(
-            minHeight: 3, backgroundColor: const Color(0xFF263B6C),
+          const Text('GLOBAL ECONOMIC INTELLIGENCE', style: TextStyle(color: silver, fontSize: 9, letterSpacing: 1.3)),
+          const SizedBox(height: 48),
+          SizedBox(width: 88, child: LinearProgressIndicator(
+            minHeight: 2, backgroundColor: const Color(0xFF263B6C),
             valueColor: const AlwaysStoppedAnimation(cyan))),
+          const SizedBox(height: 34),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const ZerficMark(size: 23),
+            const SizedBox(width: 7),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+              Text('DIVOZA GROUP', style: TextStyle(color: Color(0xFFDCE6F6), fontSize: 10, letterSpacing: 1.15, fontWeight: FontWeight.w700)),
+              SizedBox(height: 2),
+              Text('A DIVOZA GROUP COMPANY', style: TextStyle(color: muted, fontSize: 6.5, letterSpacing: .65)),
+            ]),
+          ]),
         ])),
       ]),
     ),
@@ -123,8 +131,8 @@ class _AppShellState extends State<AppShell> {
     height: 58, padding: const EdgeInsets.symmetric(horizontal: 16),
     decoration: BoxDecoration(color: navy.withOpacity(.98), border: Border(bottom: BorderSide(color: line.withOpacity(.6)))),
     child: Row(children: [
-      const Text('Z', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, color: cyan)),
-      const SizedBox(width: 7),
+      const ZerficMark(size: 30),
+      const SizedBox(width: 9),
       const Text('ZERFIC MEDIA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2, fontSize: 14)),
       const Spacer(),
       IconButton(onPressed: () => _notice('You are all caught up.'), icon: const Icon(Icons.notifications_none, size: 21)),
@@ -198,8 +206,7 @@ class _AppShellState extends State<AppShell> {
         colors: [Color(0xFF1C427B), Color(0xFF10254C), Color(0xFF050B1D)]),
     ),
     child: Stack(children: [
-      Positioned(right: -12, top: 12, child: Icon(Icons.public, size: 175, color: Colors.white.withOpacity(.055))),
-      Positioned(right: 22, top: 42, child: Icon(Icons.language, size: 82, color: cyan.withOpacity(.22))),
+      Positioned(right: 18, top: 25, child: Opacity(opacity: .12, child: ZerficMark(size: 150))),
       Positioned(left: 15, bottom: 15, right: 15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('GLOBAL ECONOMY', style: TextStyle(color: cyan, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1)),
         const SizedBox(height: 7),
@@ -442,6 +449,37 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
+class ZerficMark extends StatelessWidget {
+  final double size;
+  const ZerficMark({super.key, this.size = 48});
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: GlobeMarkPainter()));
+}
+
+class GlobeMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width * .39;
+    final fill = Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF66C8FF), Color(0xFF1768D8), Color(0xFF0B2B68)]).createShader(Rect.fromCircle(center: c, radius: r));
+    canvas.drawCircle(c, r, fill);
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF63B8FF)..style = PaintingStyle.stroke..strokeWidth = size.width*.035);
+    final land = Paint()..color = const Color(0xFFD6E9FF);
+    final p1 = Path()..moveTo(c.dx-r*.72,c.dy-r*.34)..lineTo(c.dx-r*.38,c.dy-r*.62)..lineTo(c.dx-r*.08,c.dy-r*.52)..lineTo(c.dx+r*.04,c.dy-r*.22)..lineTo(c.dx-r*.20,c.dy-r*.05)..lineTo(c.dx-r*.42,c.dy+r*.02)..lineTo(c.dx-r*.58,c.dy-r*.10)..close();
+    final p2 = Path()..moveTo(c.dx-r*.12,c.dy+r*.05)..lineTo(c.dx+r*.22,c.dy-r*.02)..lineTo(c.dx+r*.50,c.dy+r*.14)..lineTo(c.dx+r*.37,c.dy+r*.55)..lineTo(c.dx+r*.12,c.dy+r*.68)..lineTo(c.dx-r*.02,c.dy+r*.38)..close();
+    canvas.drawPath(p1, land); canvas.drawPath(p2, land);
+    final grid = Paint()..color = Colors.white.withOpacity(.28)..style = PaintingStyle.stroke..strokeWidth = size.width*.009;
+    canvas.drawOval(Rect.fromCenter(center: c, width: r*1.05, height: r*1.85), grid);
+    canvas.drawOval(Rect.fromCenter(center: c, width: r*1.85, height: r*.72), grid);
+    final orbit = Paint()..color = const Color(0xFFB9E9FF)..style = PaintingStyle.stroke..strokeWidth = size.width*.045..strokeCap = StrokeCap.round;
+    canvas.save(); canvas.translate(c.dx,c.dy); canvas.rotate(-.48);
+    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: r*2.65, height: r*.72), orbit);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _Stat extends StatelessWidget {
   final String value, label;
   const _Stat({required this.value, required this.label});
@@ -462,7 +500,7 @@ class StoryPage extends StatelessWidget {
       Container(height: 190, decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(15),
         gradient: const LinearGradient(colors: [Color(0xFF244D8A), Color(0xFF071129)])),
-        child: const Center(child: Icon(Icons.public, size: 85, color: Color(0xFF8FC9FF)))),
+        child: const Center(child: ZerficMark(size: 86))),
       const SizedBox(height: 14),
       const Text('GLOBAL ECONOMY', style: TextStyle(color: cyan, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1)),
       const SizedBox(height: 7),
