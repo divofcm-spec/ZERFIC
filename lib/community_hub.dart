@@ -51,14 +51,63 @@ class _CommunityHubState extends State<CommunityHub>{
  Widget authView()=>Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:_line)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Icon(Icons.public,color:_cyan,size:42),Text(tr('Join the global community','Gabung komunitas global'),textAlign:TextAlign.center,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),const SizedBox(height:12),if(register)TextField(controller:display,decoration:InputDecoration(labelText:tr('Display name','Nama tampilan'))),if(register)TextField(controller:country,decoration:InputDecoration(labelText:tr('Country','Negara'))),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email')),TextField(controller:password,obscureText:true,decoration:InputDecoration(labelText:tr('Password','Kata sandi'))),const SizedBox(height:12),FilledButton(onPressed:busy?null:auth,child:Text(register?tr('Create account','Buat akun'):tr('Sign in','Masuk'))),TextButton(onPressed:()=>setState(()=>register=!register),child:Text(register?tr('Have an account? Sign in','Sudah punya akun? Masuk'):tr('Create a new account','Buat akun baru')))]))));
  Widget chip(String label,int i,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:14,color:tab==i?Colors.white:_muted),label:Text(label,style:const TextStyle(fontSize:10)),selected:tab==i,onSelected:(_){setState(()=>tab=i);if(i==1)searchPeople(search.text);},selectedColor:_blue,backgroundColor:_panel));
  Widget feed()=>RefreshIndicator(onRefresh:reload,child:ListView(padding:const EdgeInsets.all(14),children:[Text(tr('GLOBAL DISCUSSIONS','DISKUSI GLOBAL'),style:const TextStyle(color:_cyan,fontSize:9,letterSpacing:1)),if(posts.isEmpty)empty(Icons.forum,tr('No posts yet','Belum ada postingan'),tr('Create the first discussion.','Buat diskusi pertama.')),...posts.map(postCard)]));
- Widget postCard(Map<String,dynamic> p){final id=_s(p['id']),uid=_s(p['user_id']);final liked=likes.any((x)=>_s(x['post_id'])==id&&_s(x['user_id'])==api.userId);final count=likes.where((x)=>_s(x['post_id'])==id).length;return Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:_line)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[CircleAvatar(backgroundColor:_blue,child:Text(name(uid)[0].toUpperCase())),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(name(uid),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),Text(_s(profiles[uid]?['country'])+' • '+_s(p['category']),style:const TextStyle(fontSize:9,color:_muted))])),PopupMenuButton<String>(onSelected:(v){if(v=='report')report(uid,postId:id);if(v=='block')block(uid);if(v=='delete')run(()=>api.deletePost(id));},itemBuilder:(_)=>[if(uid!=api.userId)PopupMenuItem(value:'report',child:Text(tr('Report','Laporkan'))),if(uid!=api.userId)PopupMenuItem(value:'block',child:Text(tr('Block','Blokir'))),if(uid==api.userId)PopupMenuItem(value:'delete',child:Text(tr('Delete','Hapus')))])]),const SizedBox(height:8),Text(_s(p['body']),style:const TextStyle(fontSize:12,height:1.4)),const Divider(color:_line),Row(children:[TextButton.icon(onPressed:()=>run(()async{await api.toggleLike(id,liked);}),icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pinkAccent:_muted,size:17),label:Text('$count')),TextButton.icon(onPressed:()=>comments(p),icon:const Icon(Icons.comment_outlined,size:16),label:Text(tr('Comment','Komentar'))),const Spacer(),IconButton(onPressed:()=>run(()async{await api.toggleSaved(id,saved.contains(id));}),icon:Icon(saved.contains(id)?Icons.bookmark:Icons.bookmark_border,color:_cyan))]));}
+ Widget postCard(Map<String,dynamic> p) {
+  final id=_s(p['id']);
+  final uid=_s(p['user_id']);
+  final liked=likes.any((x)=>_s(x['post_id'])==id && _s(x['user_id'])==api.userId);
+  final count=likes.where((x)=>_s(x['post_id'])==id).length;
+  return Container(
+   margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(13),
+   decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:_line)),
+   child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[
+     CircleAvatar(backgroundColor:_blue,child:Text(name(uid)[0].toUpperCase())),
+     const SizedBox(width:8),
+     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(name(uid),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),
+      Text(_s(profiles[uid]?['country'])+' • '+_s(p['category']),style:const TextStyle(fontSize:9,color:_muted)),
+     ])),
+     PopupMenuButton<String>(
+      onSelected:(v){if(v=='report')report(uid,postId:id);if(v=='block')block(uid);if(v=='delete')run(()=>api.deletePost(id));},
+      itemBuilder:(_)=>[
+       if(uid!=api.userId)PopupMenuItem(value:'report',child:Text(tr('Report','Laporkan'))),
+       if(uid!=api.userId)PopupMenuItem(value:'block',child:Text(tr('Block','Blokir'))),
+       if(uid==api.userId)PopupMenuItem(value:'delete',child:Text(tr('Delete','Hapus'))),
+      ],
+     ),
+    ]),
+    const SizedBox(height:8),
+    Text(_s(p['body']),style:const TextStyle(fontSize:12,height:1.4)),
+    const Divider(color:_line),
+    Row(children:[
+     TextButton.icon(onPressed:()=>run(()async{await api.toggleLike(id,liked);}),icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pinkAccent:_muted,size:17),label:Text('$count')),
+     TextButton.icon(onPressed:()=>comments(p),icon:const Icon(Icons.comment_outlined,size:16),label:Text(tr('Comment','Komentar'))),
+     const Spacer(),
+     IconButton(onPressed:()=>run(()async{await api.toggleSaved(id,saved.contains(id));}),icon:Icon(saved.contains(id)?Icons.bookmark:Icons.bookmark_border,color:_cyan)),
+    ]),
+   ]),
+  );
+ }
  Widget discover()=>ListView(padding:const EdgeInsets.all(14),children:[TextField(controller:search,onChanged:(v){debounce?.cancel();debounce=Timer(const Duration(milliseconds:350),()=>searchPeople(v));},decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search name, country, interest','Cari nama, negara, minat'),filled:true,fillColor:_panel)),const SizedBox(height:10),...people.map((p){final id=_s(p['user_id']);final f=friends.contains(id),pending=outgoing.any((x)=>_s(x['receiver_id'])==id);return member(p,f?tr('Friends','Teman'):pending?tr('Pending','Menunggu'):tr('Add','Tambah'),f||pending?null:()=>run(()=>api.sendRequest(id),success:tr('Request sent.','Permintaan dikirim.')));})]);
  Widget member(Map<String,dynamic> p,String label,VoidCallback? tap)=>Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(11),border:Border.all(color:_line)),child:Row(children:[CircleAvatar(backgroundColor:_blue,child:Text(_s(p['display_name']).isEmpty?'Z':_s(p['display_name'])[0].toUpperCase())),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_s(p['display_name']),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),Text(_s(p['country'])+' • '+_s(p['interests']),style:const TextStyle(fontSize:9,color:_muted))])),OutlinedButton(onPressed:tap,child:Text(label,style:const TextStyle(fontSize:9))) ]));
  Widget friendList()=>ListView(padding:const EdgeInsets.all(14),children:[if(friends.isEmpty)empty(Icons.people,tr('No friends yet','Belum ada teman'),tr('Find members to connect.','Cari anggota untuk terhubung.')),...friends.map((id)=>member(profiles[id]??{'display_name':name(id),'country':'','interests':''},tr('Message','Pesan'),()=>chat(id)))]);
  Widget requests()=>ListView(padding:const EdgeInsets.all(14),children:[Text(tr('INCOMING REQUESTS','PERMINTAAN MASUK'),style:const TextStyle(color:_cyan,fontSize:9)),if(incoming.isEmpty)empty(Icons.mail,tr('No requests','Tidak ada permintaan'),tr('New requests appear here.','Permintaan baru muncul di sini.')),...incoming.map((r){final id=_s(r['sender_id']);return Column(children:[member(profiles[id]??{'display_name':name(id),'country':'','interests':''},tr('Accept','Terima'),()=>run(()=>api.respondRequest(_s(r['id']),true),success:tr('Accepted.','Diterima.'))),TextButton(onPressed:()=>run(()=>api.respondRequest(_s(r['id']),false)),child:Text(tr('Decline','Tolak')))]);}),Text(tr('SENT REQUESTS','PERMINTAAN TERKIRIM'),style:const TextStyle(color:_cyan,fontSize:9)),...outgoing.map((r)=>Text(name(_s(r['receiver_id']))+' • '+tr('Pending','Menunggu'),style:const TextStyle(color:_muted,fontSize:10)))]);
  Widget messages()=>ListView(padding:const EdgeInsets.all(14),children:[if(friends.isEmpty)empty(Icons.chat,tr('Inbox empty','Kotak pesan kosong'),tr('Add a friend to start chatting.','Tambah teman untuk mulai chat.')),...friends.map((id)=>ListTile(leading:CircleAvatar(backgroundColor:_blue,child:Text(name(id)[0])),title:Text(name(id)),subtitle:Text(_s(profiles[id]?['country']),style:const TextStyle(color:_muted)),onTap:()=>chat(id)))]);
  Widget savedView()=>ListView(padding:const EdgeInsets.all(14),children:[if(saved.isEmpty)empty(Icons.bookmark,tr('No saved posts','Belum ada postingan tersimpan'),tr('Save posts to read later.','Simpan postingan untuk nanti.')),...posts.where((p)=>saved.contains(_s(p['id']))).map(postCard)]);
- Widget profileView(){final n=TextEditingController(text:_s(me?['display_name'])),c=TextEditingController(text:_s(me?['country'])),i=TextEditingController(text:_s(me?['interests']));return ListView(padding:const EdgeInsets.all(16),children:[const CircleAvatar(radius:30,backgroundColor:_blue,child:Icon(Icons.person,size:30)),Text(_s(api.email),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),TextField(controller:n,decoration:InputDecoration(labelText:tr('Display name','Nama tampilan'))),TextField(controller:c,decoration:InputDecoration(labelText:tr('Country','Negara'))),TextField(controller:i,decoration:InputDecoration(labelText:tr('Interests','Minat'))),FilledButton(onPressed:()=>run(()=>api.updateProfile(n.text,c.text,i.text),success:tr('Profile saved.','Profil disimpan.')),child:Text(tr('Save profile','Simpan profil'))),OutlinedButton(onPressed:logout,child:Text(tr('Sign out','Keluar'))]);}
+ Widget profileView() {
+  final n=TextEditingController(text:_s(me?['display_name']));
+  final c=TextEditingController(text:_s(me?['country']));
+  final i=TextEditingController(text:_s(me?['interests']));
+  return ListView(padding:const EdgeInsets.all(16),children:[
+   const CircleAvatar(radius:30,backgroundColor:_blue,child:Icon(Icons.person,size:30)),
+   Text(_s(api.email),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
+   TextField(controller:n,decoration:InputDecoration(labelText:tr('Display name','Nama tampilan'))),
+   TextField(controller:c,decoration:InputDecoration(labelText:tr('Country','Negara'))),
+   TextField(controller:i,decoration:InputDecoration(labelText:tr('Interests','Minat'))),
+   FilledButton(onPressed:()=>run(()=>api.updateProfile(n.text,c.text,i.text),success:tr('Profile saved.','Profil disimpan.')),child:Text(tr('Save profile','Simpan profil'))),
+   OutlinedButton(onPressed:logout,child:Text(tr('Sign out','Keluar'))),
+  ]);
+ }
  Widget empty(IconData i,String a,String b)=>Padding(padding:const EdgeInsets.all(24),child:Column(children:[Icon(i,color:_muted,size:34),Text(a,style:const TextStyle(fontWeight:FontWeight.bold)),Text(b,textAlign:TextAlign.center,style:const TextStyle(color:_muted,fontSize:10))]));
 }
 
