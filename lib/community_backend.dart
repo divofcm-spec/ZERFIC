@@ -39,4 +39,15 @@ class CommunityBackend {
  Future<void> sendMessage(String id,String body) async{await _insert('community_messages',{'sender_id':_userId,'receiver_id':id,'body':body.trim()});}
  Future<Map<String,dynamic>?> myProfile() async{final r=await _select('community_profiles',{'select':'user_id,display_name,country,interests','user_id':'eq.$_userId','limit':'1'});return r.isEmpty?null:r.first;}
  Future<void> updateProfile(String name,String country,String interests) async{_decode(await _request('PATCH','/rest/v1/community_profiles',query:{'user_id':'eq.$_userId'},body:{'display_name':name.trim(),'country':country.trim(),'interests':interests.trim()}));}
+ Future<List<Map<String,dynamic>>> savedPosts()=>_select('community_saved_posts',{'select':'post_id','user_id':'eq.$_userId'});
+ Future<bool> toggleSaved(String postId,bool saved) async {
+  if(saved){_decode(await _request('DELETE','/rest/v1/community_saved_posts',query:{'user_id':'eq.$_userId','post_id':'eq.$postId'}));return false;}
+  await _insert('community_saved_posts',{'user_id':_userId,'post_id':postId});return true;
+ }
+ Future<List<Map<String,dynamic>>> blockedUsers()=>_select('community_blocks',{'select':'blocked_id','blocker_id':'eq.$_userId'});
+ Future<void> blockUser(String id) async{await _insert('community_blocks',{'blocker_id':_userId,'blocked_id':id});}
+ Future<void> unblockUser(String id) async{_decode(await _request('DELETE','/rest/v1/community_blocks',query:{'blocker_id':'eq.$_userId','blocked_id':'eq.$id'}));}
+ Future<void> reportUser(String id,String reason,{String? postId}) async{
+  await _insert('community_reports',{'reporter_id':_userId,'target_user_id':id,'post_id':postId,'reason':reason});
+ }
 }
