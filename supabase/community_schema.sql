@@ -206,8 +206,7 @@ create policy "zerfic_messages_insert" on public.community_messages for insert t
 with check(auth.uid()=sender_id and exists(
  select 1 from public.community_friendships f
  where f.user_a=least(sender_id,receiver_id) and f.user_b=greatest(sender_id,receiver_id)
-) and not exists(select 1 from public.community_blocks b where
- (b.blocker_id=sender_id and b.blocked_id=receiver_id) or (b.blocker_id=receiver_id and b.blocked_id=sender_id)));
+) and not public.zerfic_pair_blocked(sender_id,receiver_id));
 
 drop policy if exists "zerfic_saved_read" on public.community_saved_posts;
 create policy "zerfic_saved_read" on public.community_saved_posts for select to authenticated using(auth.uid()=user_id);
