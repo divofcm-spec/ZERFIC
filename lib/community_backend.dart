@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:app_links/app_links.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 class CommunityBackend {
@@ -6,6 +8,20 @@ class CommunityBackend {
  static const String publishableKey='sb_publishable___YfD3Fv1QzcLSzc_9TLQQ_yzEUUwxF';
  static const String _sessionKey='zerfic_community_session';
  static final CommunityBackend instance=CommunityBackend._(); CommunityBackend._();
+ final AppLinks _appLinks=AppLinks(); StreamSubscription<Uri>? _linkSubscription;
+ Future<void> initializeDeepLinks() async {
+  Future<void> handle(Uri? uri) async {
+   if(uri==null||uri.scheme!='zerfic'||uri.host!='login-callback')return;
+   final params=<String,String>{...uri.queryParameters,...Uri.splitQueryString(uri.fragment)};
+   final access=params['access_token'],refresh=params['refresh_token'];
+   if(access==null||refresh==null)return;
+   final response=await http.get(Uri.parse('$projectUrl/auth/v1/user'),headers:{'apikey':publishableKey,'Authorization':'Bearer $access'}).timeout(const Duration(seconds:20));
+   final user=_decode(response);
+   await _saveAuth({'access_token':access,'refresh_token':refresh,'user':user});
+  }
+  try { await handle(await _appLinks.getInitialLink()); } catch (_) {}
+  _linkSubscription ??= _appLinks.uriLinkStream.listen((uri){handle(uri).catchError((_){});});
+ }
  String? _token,_refreshToken,_userId,_email;
  bool get signedIn=>_token!=null&&_userId!=null; String? get userId=>_userId; String? get email=>_email;
  Map<String,String> get _headers=>{'apikey':publishableKey,'Authorization':'Bearer ${_token??publishableKey}','Content-Type':'application/json','Accept':'application/json'};
@@ -14,7 +30,7 @@ class CommunityBackend {
  Future<void> _saveAuth(Map<String,dynamic> d) async {final u=d['user'] as Map<String,dynamic>?;_token=d['access_token'] as String?;_refreshToken=d['refresh_token'] as String?;_userId=u?['id'] as String? ?? _userId;_email=u?['email'] as String? ?? _email;if(_token==null||_userId==null)throw Exception('Akun belum memiliki sesi. Periksa verifikasi email, lalu masuk kembali.');await _persist();}
  Map<String,dynamic> _decode(http.Response r){dynamic v;try{v=jsonDecode(r.body);}catch(_){v={'message':r.body};}if(r.statusCode<200||r.statusCode>=300){final msg=v is Map?(v['msg']??v['message']??v['error_description']??v['error']??'Request gagal'):'Request gagal';throw Exception(msg.toString());}if(v is List)return {'rows':v};return v is Map<String,dynamic>?v:<String,dynamic>{};}
  Future<void> refreshSession() async {if(_refreshToken==null)return;final r=await http.post(Uri.parse('$projectUrl/auth/v1/token?grant_type=refresh_token'),headers:{'apikey':publishableKey,'Content-Type':'application/json'},body:jsonEncode({'refresh_token':_refreshToken})).timeout(const Duration(seconds:20));await _saveAuth(_decode(r));}
- Future<String> signUp(String email,String password,String name,String country) async {final r=await http.post(Uri.parse('$projectUrl/auth/v1/signup'),headers:{'apikey':publishableKey,'Content-Type':'application/json'},body:jsonEncode({'email':email.trim(),'password':password,'data':{'display_name':name.trim(),'country':country.trim()}})).timeout(const Duration(seconds:20));final d=_decode(r);if(d['access_token']!=null){await _saveAuth(d);return 'Akun berhasil dibuat dan sesi aktif.';}return 'Akun dibuat. Buka email untuk verifikasi, lalu masuk.';}
+ Future<String> signUp(String email,String password,String name,String country) async {final signupUri=Uri.parse('$projectUrl/auth/v1/signup').replace(queryParameters:{'redirect_to':'zerfic://login-callback/'});final r=await http.post(signupUri,headers:{'apikey':publishableKey,'Content-Type':'application/json'},body:jsonEncode({'email':email.trim(),'password':password,'data':{'display_name':name.trim(),'country':country.trim()}})).timeout(const Duration(seconds:20));final d=_decode(r);if(d['access_token']!=null){await _saveAuth(d);return 'Akun berhasil dibuat dan sesi aktif.';}return 'Akun dibuat. Buka email untuk verifikasi, lalu masuk.';}
  Future<void> signIn(String email,String password) async {final r=await http.post(Uri.parse('$projectUrl/auth/v1/token?grant_type=password'),headers:{'apikey':publishableKey,'Content-Type':'application/json'},body:jsonEncode({'email':email.trim(),'password':password})).timeout(const Duration(seconds:20));await _saveAuth(_decode(r));}
  Future<void> signOut() async {if(_token!=null){try{await http.post(Uri.parse('$projectUrl/auth/v1/logout'),headers:_headers).timeout(const Duration(seconds:8));}catch(_){}}_token=null;_refreshToken=null;_userId=null;_email=null;final p=await SharedPreferences.getInstance();await p.remove(_sessionKey);}
  Future<http.Response> _request(String method,String path,{Map<String,String>? query,Object? body,bool retry=true}) async {if(!signedIn)throw Exception('Masuk ke akun ZERFIC terlebih dahulu.');final uri=Uri.parse('$projectUrl$path').replace(queryParameters:query);Future<http.Response> send() async {final h={..._headers};if(method=='POST'||method=='PATCH')h['Prefer']='return=representation';if(method=='DELETE')h['Prefer']='return=minimal';if(method=='GET')return http.get(uri,headers:h).timeout(const Duration(seconds:20));if(method=='POST')return http.post(uri,headers:h,body:jsonEncode(body)).timeout(const Duration(seconds:20));if(method=='PATCH')return http.patch(uri,headers:h,body:jsonEncode(body)).timeout(const Duration(seconds:20));return http.delete(uri,headers:h).timeout(const Duration(seconds:20));}var r=await send();if(r.statusCode==401&&retry&&_refreshToken!=null){await refreshSession();r=await send();}return r;}
