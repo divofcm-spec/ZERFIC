@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'community_hub.dart';
 import 'live_data_widgets.dart';
+import 'community_backend.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await CommunityBackend.instance.initializeDeepLinks();
   runApp(const ZerficMediaApp());
 }
 
