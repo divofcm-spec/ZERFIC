@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'lib/**'
+      - 'supabase/**'
       - '.github/workflows/build.yml'
 
 jobs:
